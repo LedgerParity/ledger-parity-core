@@ -179,3 +179,23 @@ func TestMoreThan200Payments(t *testing.T) {
 		t.Fatal(len(res.Payments), res.Coverage, err)
 	}
 }
+func TestMuxedKeepsBaseAccount(t *testing.T) {
+	h, close := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("cursor") != "" {
+			page(w)
+			return
+		}
+		row := record("1")
+		row["to_muxed"] = "MB"
+		page(w, row)
+	})
+	defer close()
+	res, err := h.Fetch(context.Background(), []string{"A"}, stamp.Add(-time.Hour), stamp.Add(time.Hour))
+	if err != nil || len(res.Payments) != 1 {
+		t.Fatal(res, err)
+	}
+	p := res.Payments[0]
+	if p.Destination != "MB" || p.DestinationBase != "B" || p.AccountBase != "" {
+		t.Fatalf("%+v", p)
+	}
+}
