@@ -41,6 +41,11 @@ func observedAccount(c types.Coverage, a, b string) bool {
 	}
 	return false
 }
+
+// sameParty reports whether an observed address, or its muxed base, is the expected one.
+func sameParty(want, address, base string) bool {
+	return want == address || (base != "" && want == base)
+}
 func unresolved(r *types.MatchResult, reason string) {
 	r.Status = types.MatchUnknown
 	r.Discrepancy = types.DiscrepancyUnresolved
@@ -77,6 +82,9 @@ func (r *Reconciler) Reconcile(app string, start, end time.Time, ips []types.Int
 	}
 	claims := make([][]int, len(unique))
 	candidates := make([][]int, len(ips))
+	// Operations that match an internal row only through a muxed address's base account.
+	muxedRows := make([]bool, len(ips))
+	muxedOps := make([]bool, len(unique))
 	for i := range ips {
 		p := &ips[i]
 		result := types.MatchResult{InternalPayment: p}
@@ -93,7 +101,7 @@ func (r *Reconciler) Reconcile(app string, start, end time.Time, ips []types.Int
 				result.Notes = "Repeated internal ID within source"
 			}
 			for j, o := range unique {
-				if o.Network != p.Network || o.Account != p.Sender || o.Destination != p.Recipient || o.AssetType != p.AssetType || o.AssetCode != p.Asset || o.AssetIssuer != p.AssetIssuer {
+				if o.Network != p.Network || !sameParty(p.Sender, o.Account, o.AccountBase) || !sameParty(p.Recipient, o.Destination, o.DestinationBase) || o.AssetType != p.AssetType || o.AssetCode != p.Asset || o.AssetIssuer != p.AssetIssuer {
 					continue
 				}
 				a, b := p.MatchingWindow(tolerance)
@@ -105,6 +113,10 @@ func (r *Reconciler) Reconcile(app string, start, end time.Time, ips []types.Int
 				}
 				// ReferenceID means transaction hash only. Memos are not unique identifiers.
 				if p.ReferenceID != "" && p.ReferenceID != o.TransactionHash {
+					continue
+				}
+				if o.Account != p.Sender || o.Destination != p.Recipient {
+					muxedRows[i], muxedOps[j] = true, true
 					continue
 				}
 				candidates[i] = append(candidates[i], j)
@@ -178,6 +190,8 @@ func (r *Reconciler) Reconcile(app string, start, end time.Time, ips []types.Int
 				d = -d
 			}
 			result.TimeDeltaSec = int64(d / time.Second)
+		case muxedRows[i]:
+			unresolved(result, "Observed only through a muxed address of an expected base account")
 		default:
 			if settled(p.Status) && completeFor(p) {
 				result.Status = types.MatchDiscrepancy
@@ -202,7 +216,7 @@ func (r *Reconciler) Reconcile(app string, start, end time.Time, ips []types.Int
 				validExport = false
 			}
 		}
-		if validExport && !badChain && c.InternalComplete && c.Network == o.Network && observedAccount(c, o.Account, o.Destination) && !c.Start.IsZero() && !c.Start.After(start) && !c.End.Before(end) {
+		if validExport && !muxedOps[j] && !badChain && c.InternalComplete && c.Network == o.Network && observedAccount(c, o.Account, o.Destination) && !c.Start.IsZero() && !c.Start.After(start) && !c.End.Before(end) {
 			v.Status = types.MatchDiscrepancy
 			v.Discrepancy = types.DiscrepancyOrphanedOnChain
 			v.Notes = "No claim in operator-declared complete export"

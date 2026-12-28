@@ -235,16 +235,17 @@ func (h *HorizonIngestor) Fetch(ctx context.Context, accounts []string, start, e
 					code = "XLM"
 				}
 				from, to := rec.From, rec.To
+				var fromBase, toBase string
 				if rec.FromMuxed != "" {
-					from = rec.FromMuxed
+					from, fromBase = rec.FromMuxed, rec.From
 				}
 				if rec.ToMuxed != "" {
-					to = rec.ToMuxed
+					to, toBase = rec.ToMuxed, rec.To
 				}
 				if rec.From != account && rec.To != account && from != account && to != account {
 					return fail(fmt.Errorf("payment is unrelated to requested account"))
 				}
-				p := types.OnChainPayment{Network: h.Network, OperationType: rec.Type, OperationID: rec.ID, TransactionHash: rec.TransactionHash, Account: from, Destination: to, Amount: rec.Amount, AssetType: rec.AssetType, AssetCode: code, AssetIssuer: rec.AssetIssuer, Timestamp: rec.CreatedAt, Successful: true}
+				p := types.OnChainPayment{Network: h.Network, OperationType: rec.Type, OperationID: rec.ID, TransactionHash: rec.TransactionHash, Account: from, Destination: to, AccountBase: fromBase, DestinationBase: toBase, Amount: rec.Amount, AssetType: rec.AssetType, AssetCode: code, AssetIssuer: rec.AssetIssuer, Timestamp: rec.CreatedAt, Successful: true}
 				if err := types.ValidateOnChain(p); err != nil {
 					return fail(err)
 				}

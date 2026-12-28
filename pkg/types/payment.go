@@ -80,14 +80,17 @@ func (p InternalPayment) InWindow(start, end time.Time) bool {
 
 // OnChainPayment represents a provider observation (or an explicitly offline fixture).
 type OnChainPayment struct {
-	Network         string    `json:"network"`
-	OperationType   string    `json:"operation_type"` // Only payment supported
-	AssetType       string    `json:"asset_type"`
-	AssetContract   string    `json:"asset_contract,omitempty"`
-	TransactionHash string    `json:"transaction_hash"`
-	OperationID     string    `json:"operation_id"`
-	Account         string    `json:"account"`     // Source account
-	Destination     string    `json:"destination"` // Recipient account
+	Network         string `json:"network"`
+	OperationType   string `json:"operation_type"` // Only payment supported
+	AssetType       string `json:"asset_type"`
+	AssetContract   string `json:"asset_contract,omitempty"`
+	TransactionHash string `json:"transaction_hash"`
+	OperationID     string `json:"operation_id"`
+	Account         string `json:"account"`     // Source account
+	Destination     string `json:"destination"` // Recipient account
+	// Base G account, set only when Account or Destination is a muxed M address.
+	AccountBase     string    `json:"account_base,omitempty"`
+	DestinationBase string    `json:"destination_base,omitempty"`
 	Amount          string    `json:"amount"`
 	AssetCode       string    `json:"asset_code"`   // "XLM" or asset code
 	AssetIssuer     string    `json:"asset_issuer"` // Empty for native XLM
